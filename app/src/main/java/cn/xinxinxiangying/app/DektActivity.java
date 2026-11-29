@@ -351,10 +351,15 @@ public final class DektActivity extends Activity {
             if (category == null) continue;
             String name = category.optString("name", "");
             String earned = category.optString("earned", ""), required = category.optString("required", "");
+            if (required.isEmpty()) required = DektRules.requirement(name);
             boolean expanded = !open.contains(name);
+            boolean graded = DektParser.graded(required);
+            boolean isSpecialCategory = "德育".equals(name) || "劳育".equals(name) || "美育".equals(name) || "健康教育".equals(name);
+            int background = isSpecialCategory ? 0xfff0f7f5 : (graded && !reached(earned, required) ? 0xfffdf1f1 : Color.WHITE);
             LinearLayout card = CampusUi.column(this);
-            android.graphics.drawable.GradientDrawable shape = CampusUi.shape(this, Color.WHITE, 16);
-            shape.setStroke(dp(1), 0xffececec);
+            android.graphics.drawable.GradientDrawable shape = CampusUi.shape(this, background, 16);
+            int strokeColor = isSpecialCategory ? 0xffd1e5e0 : (graded && !reached(earned, required) ? 0xfff2dedb : 0xffececec);
+            shape.setStroke(dp(1), strokeColor);
             card.setBackground(shape);
             card.setPadding(dp(16), dp(10), dp(16), dp(10));
             JSONArray children = category.optJSONArray("children");
@@ -370,7 +375,8 @@ public final class DektActivity extends Activity {
                 JSONObject child = children.optJSONObject(k);
                 if (child != null) card.addView(childRow(name, child));
             }
-            if (category.optBoolean("computed", false)) {
+            boolean hideComputedNote = "美育".equals(name) || "健康教育".equals(name);
+            if (category.optBoolean("computed", false) && !hideComputedNote) {
                 TextView note = CampusUi.text(this, "学校明细页未列出 · 按加分记录推算", 11, CampusUi.MUTED);
                 note.setPadding(dp(14), 0, 0, dp(10));
                 card.addView(note);
@@ -388,7 +394,9 @@ public final class DektActivity extends Activity {
         final boolean expanded = openRecords.contains(key);
         JSONArray list = recordsFor(category, label);
         LinearLayout box = CampusUi.column(this);
-        View head = row(label, child.optString("earned", ""), child.optString("required", ""), expanded ? "⌃" : "⌄", false);
+        String needed = child.optString("required", "");
+        if (needed.isEmpty()) needed = DektRules.requirement(label);
+        View head = row(label, child.optString("earned", ""), needed, expanded ? "⌃" : "⌄", false);
         head.setFocusable(true);
         head.setContentDescription(label + (expanded ? " 收起加分记录" : " 展开加分记录"));
         head.setBackground(CampusUi.ripple(this, Color.WHITE, 0));
@@ -498,8 +506,11 @@ public final class DektActivity extends Activity {
         row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(values(earned, required, top));
         if (!chevron.isEmpty()) {
-            TextView mark = CampusUi.text(this, chevron, 22, CampusUi.MUTED);
-            mark.setPadding(dp(10), 0, 0, 0); row.addView(mark);
+            // 用与其它图标同一套线条风格画箭头，避免字体渲染出来粗细不一。
+            View mark = new CampusUi.Icon(this, chevron.equals("⌃") ? "up" : "down", CampusUi.MUTED);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(18), dp(18));
+            mp.leftMargin = dp(8);
+            row.addView(mark, mp);
         }
         return row;
     }
@@ -507,10 +518,12 @@ public final class DektActivity extends Activity {
     private LinearLayout values(String earned, String required, boolean top) {
         LinearLayout line = new LinearLayout(this); line.setGravity(Gravity.CENTER_VERTICAL);
         if (top) { line.setBackground(CampusUi.shape(this, 0xfff2f5f4, 8)); line.setPadding(dp(10), dp(6), dp(10), dp(6)); }
-        int color = earned.isEmpty() || required.isEmpty() ? CampusUi.MUTED : reached(earned, required) ? 0xff1f9d7a : 0xffd9603b;
+        boolean graded = DektParser.graded(required);
+        int color = !graded || earned.isEmpty() ? CampusUi.MUTED
+            : DektParser.met(earned, required) ? 0xff1f9d7a : 0xffd84a4a;
         TextView got = CampusUi.text(this, earned.isEmpty() ? "—" : earned, top ? 17 : 15, color);
         got.setTypeface(null, Typeface.BOLD); line.addView(got);
-        if (!required.isEmpty()) line.addView(CampusUi.text(this, " / " + required.replace("~", " ~ "), top ? 13 : 12, CampusUi.MUTED));
+        if (!required.isEmpty()) line.addView(CampusUi.text(this, " / " + DektParser.compact(required), top ? 13 : 12, CampusUi.MUTED));
         return line;
     }
 
@@ -523,11 +536,7 @@ public final class DektActivity extends Activity {
     }
 
     private static boolean reached(String earned, String required) {
-        if (earned.isEmpty() || required.isEmpty()) return false;
-        try {
-            String need = required.indexOf('~') >= 0 ? required.substring(0, required.indexOf('~')) : required;
-            return Double.parseDouble(earned) >= Double.parseDouble(need);
-        } catch (NumberFormatException e) { return false; }
+        return DektParser.met(earned, required);
     }
 
     /** 加分记录入口：打开服务大厅的学分认定页，读取本人逐条加分记录。 */

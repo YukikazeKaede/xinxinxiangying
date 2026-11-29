@@ -1,4 +1,5 @@
 import cn.xinxinxiangying.app.DektParser;
+import cn.xinxinxiangying.app.DektRules;
 import cn.xinxinxiangying.app.SchoolCatalog;
 import org.json.*;
 
@@ -71,6 +72,18 @@ public final class DektParserTest {
         check("1.50~3.00".equals(DektParser.range("1.5 ~ 3")),"区间归一");
         check("".equals(DektParser.range("1.5~abc")),"半个区间");
         check(DektParser.text("  教室\nA101 ").equals("教室 A101"),"文字压空白");
+        check("1.50".equals(DektParser.low("1.50~3.00")),"区间取最低分");
+        check("3.00".equals(DektParser.high("1.50~3.00")),"区间取最高分");
+        check("3.00".equals(DektParser.low("3.00")),"单值的最低价就是它");
+        check("".equals(DektParser.high("3.00")),"单值没有最高分");
+        check(DektParser.met("1.65","1.50~3.00"),"达到最低分即达标");
+        check(!DektParser.met("1.20","1.50~3.00"),"低于最低分不达标");
+        check(DektParser.met("0.30","0.00~3.00"),"最低分为 0 时任何已获分都达标");
+        check(DektParser.graded("0.00~3.00"),"最低分为 0 也按达标着色");
+        check(!DektParser.graded(""),"没有需求不着色");
+        check("3".equals(DektParser.compact("3.00")),"展示时去掉多余 0");
+        check("1.5 ~ 3".equals(DektParser.compact("1.50~3.00")),"区间展示带空格");
+        check("0.00~3.00".equals(DektRules.requirement("校园文明")),"规则表里的校园文明");
         System.out.println("DektParserTest: "+checks+" checks passed");
     }
 }
