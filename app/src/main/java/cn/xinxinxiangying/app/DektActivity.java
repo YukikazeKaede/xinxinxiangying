@@ -354,10 +354,12 @@ public final class DektActivity extends Activity {
             if (required.isEmpty()) required = DektRules.requirement(name);
             boolean expanded = !open.contains(name);
             boolean graded = DektParser.graded(required);
-            int background = graded && !reached(earned, required) ? 0xfffdf1f1 : Color.WHITE;
+            boolean isSpecialCategory = "德育".equals(name) || "劳育".equals(name) || "美育".equals(name) || "健康教育".equals(name);
+            int background = isSpecialCategory ? 0xfff0f7f5 : (graded && !reached(earned, required) ? 0xfffdf1f1 : Color.WHITE);
             LinearLayout card = CampusUi.column(this);
             android.graphics.drawable.GradientDrawable shape = CampusUi.shape(this, background, 16);
-            shape.setStroke(dp(1), graded && !reached(earned, required) ? 0xfff2dedb : 0xffececec);
+            int strokeColor = isSpecialCategory ? 0xffd1e5e0 : (graded && !reached(earned, required) ? 0xfff2dedb : 0xffececec);
+            shape.setStroke(dp(1), strokeColor);
             card.setBackground(shape);
             card.setPadding(dp(16), dp(10), dp(16), dp(10));
             JSONArray children = category.optJSONArray("children");
@@ -373,7 +375,8 @@ public final class DektActivity extends Activity {
                 JSONObject child = children.optJSONObject(k);
                 if (child != null) card.addView(childRow(name, child));
             }
-            if (category.optBoolean("computed", false)) {
+            boolean hideComputedNote = "美育".equals(name) || "健康教育".equals(name);
+            if (category.optBoolean("computed", false) && !hideComputedNote) {
                 TextView note = CampusUi.text(this, "学校明细页未列出 · 按加分记录推算", 11, CampusUi.MUTED);
                 note.setPadding(dp(14), 0, 0, dp(10));
                 card.addView(note);

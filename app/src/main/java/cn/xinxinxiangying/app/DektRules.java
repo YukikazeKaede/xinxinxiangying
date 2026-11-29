@@ -4,7 +4,7 @@ package cn.xinxinxiangying.app;
  * 第二课堂学分的「最低~最高」要求。
  *
  * 学校「第二课堂学分情况」页只列已得分（讲座报告、主题教育：1.65…），不给要求，
- * 所以这张表按学校学分认定办法整理；规则调整时只改这里，不动界面。
+ * 因此这里提供已知类别的显示兜底；实际页面给出的要求优先。
  */
 public final class DektRules {
     private DektRules() {}
@@ -13,8 +13,6 @@ public final class DektRules {
     private static final String[][] TABLE = {
         {"德育", "3.00"},
         {"讲座报告、主题教育", "1.80"},
-        {"讲座报告", "1.80"},
-        {"主题教育", "1.80"},
         {"安全教育", "0.20"},
         {"志愿公益", "1.00"},
         {"劳育", "3.00"},
@@ -26,12 +24,12 @@ public final class DektRules {
         {"健康教育", "1.00"},
     };
 
-    /** 按名称取要求：先精确匹配，再按包含匹配；没有规则返回空串（界面只显示已获）。 */
+    /** 联合项的要求只适用于联合项，避免将总分重复算给两个小项。 */
     public static String requirement(String name) {
-        if (name == null || name.isEmpty()) return "";
-        for (String[] row : TABLE) if (row[0].equals(name)) return row[1];
+        if (name == null) return "";
+        String category = name.replaceAll("[\\s\\u3000]+", "");
         for (String[] row : TABLE) {
-            if (name.contains(row[0]) || row[0].contains(name)) return row[1];
+            if (row[0].equals(category)) return row[1];
         }
         return "";
     }
