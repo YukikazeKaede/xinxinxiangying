@@ -28,6 +28,17 @@
     var page = component('.elecQuery', 'sysChange');
     if (!page) {
         var charge = component('.elecCharge', 'back');
+        if (charge && plan.expectedRoom && plan.expectedBuilding) {
+            if (charge.disabled !== false || !charge.room) return JSON.stringify({status: 'pending'});
+            if (String(charge.room.roomId) === plan.expectedRoom
+                && String(charge.room.buiId) === plan.expectedBuilding) {
+                return JSON.stringify({status: 'reused', room: {
+                    roomId: plan.expectedRoom, buildingId: plan.expectedBuilding,
+                    buildingNumber: plan.building, roomNumber: plan.room
+                }});
+            }
+            if (!plan.choose) return JSON.stringify({status: 'failed', reason: 'different-room'});
+        }
         if (charge && (!previous || previous.status !== 'opening')) {
             window.__xinxinDormMatch = {status: 'opening', building: plan.building, number: plan.room};
             charge.back();
