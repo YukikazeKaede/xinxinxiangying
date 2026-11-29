@@ -105,7 +105,10 @@ public final class ElectricityActivity extends Activity {
         String building = buildingInput.getText().toString().trim(), room = roomInput.getText().toString().trim();
         if (!building.matches("[0-9]{1,4}")) { buildingInput.setError("请输入楼栋编号，例如 23"); buildingInput.requestFocus(); return; }
         if (!room.matches("[0-9]{1,8}")) { roomInput.setError("请输入寝室号，例如 1104"); roomInput.requestFocus(); return; }
-        openPortal(false, true, building, room);
+        JSONObject saved = store.read(), previous = saved == null ? null : saved.optJSONObject("portalRoom");
+        boolean same = previous != null && building.equals(previous.optString("buildingNumber"))
+            && room.equals(previous.optString("roomNumber"));
+        openPortal(false, !same, building, room);
     }
     private void refresh() { queryRoom(); }
     private void recharge() {
@@ -116,9 +119,14 @@ public final class ElectricityActivity extends Activity {
     private void openPortal(boolean recharge, boolean choose, String building, String room) {
         if (!store.isCurrent()) { finish(); return; }
         ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(buildingInput.getWindowToken(), 0);
+        JSONObject saved = store.read(), selected = saved == null ? null : saved.optJSONObject("portalRoom");
+        boolean same = selected != null && building.equals(selected.optString("buildingNumber"))
+            && room.equals(selected.optString("roomNumber"));
         startActivityForResult(new Intent(this, SchoolWebActivity.class).putExtra("service", "electricity")
             .putExtra("electricityRecharge", recharge).putExtra("electricityChoose", choose)
             .putExtra("electricityBuilding", building).putExtra("electricityRoomNumber", room)
+            .putExtra("electricityExpectedRoom", same ? selected.optString("roomId") : "")
+            .putExtra("electricityExpectedBuilding", same ? selected.optString("buildingId") : "")
             .putExtra("postgraduate", getSharedPreferences("school_profile", 0).getBoolean("postgraduate", false)), 1);
     }
     private void render() {

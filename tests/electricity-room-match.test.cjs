@@ -32,7 +32,7 @@ function fixture(options = {}) {
     };
   });
   const location = new URL(options.url || 'https://ecard.sit.edu.cn/epeortal/pages/h5/elecQuery');
-  const charge = {back() { backs++; location.pathname = '/epeortal/pages/h5/elecQuery'; }};
+  const charge = {...options.charge, back() { backs++; location.pathname = '/epeortal/pages/h5/elecQuery'; }};
   const context = {location, Date: {now: () => time}, Promise,
     setTimeout(fn, delay) { timers.push(() => {time += delay; fn();}); },
     document: {querySelector(selector) {
@@ -116,4 +116,40 @@ test('only the exact school origin and electricity paths are allowed', () => {
     const f = fixture({url}); assert.equal(f.run().reason, 'page'); assert.equal(f.calls.length, 0);
   }
   const f = fixture(); assert.equal(f.run({building: '23);evil()', room: '1104'}).reason, 'input');
+});
+
+test('bound same room is reused without selection or another query', () => {
+  const f = fixture({url: 'https://ecard.sit.edu.cn/epeortal/pages/h5/elecCharge',
+    charge: {disabled: false, room: {roomId: 'SYNTHETIC_ROOM', buiId: 'SYNTHETIC_BUILDING'}}});
+  const result = f.run({building: '23', room: '1104', expectedRoom: 'SYNTHETIC_ROOM',
+    expectedBuilding: 'SYNTHETIC_BUILDING', choose: false});
+  assert.equal(result.status, 'reused');
+  assert.equal(f.backs(), 0); assert.equal(f.queries(), 0);
+  assert.equal(f.calls.length, 0);
+});
+test('refresh stops on another bound room without removing its binding', () => {
+  const f = fixture({url: 'https://ecard.sit.edu.cn/epeortal/pages/h5/elecCharge',
+    charge: {disabled: false, room: {roomId: 'SYNTHETIC_OTHER', buiId: 'SYNTHETIC_BUILDING'}}});
+  const result = f.run({building: '23', room: '1104', expectedRoom: 'SYNTHETIC_ROOM',
+    expectedBuilding: 'SYNTHETIC_BUILDING', choose: false});
+  assert.equal(result.reason, 'different-room');
+  assert.equal(f.backs(), 0); assert.equal(f.queries(), 0);
+});
+test('refresh waits for bound-room response instead of resetting selection', () => {
+  const f = fixture({url: 'https://ecard.sit.edu.cn/epeortal/pages/h5/elecCharge',
+    charge: {disabled: true}});
+  assert.equal(f.run({building: '23', room: '1104', expectedRoom: 'SYNTHETIC_ROOM',
+    expectedBuilding: 'SYNTHETIC_BUILDING', choose: false}).status, 'pending');
+  assert.equal(f.backs(), 0); assert.equal(f.queries(), 0);
+});
+
+test('electricity expiry is detected on portal and SSO denial pages', () => {
+  const probe = fs.readFileSync(require('node:path').join(__dirname, '../app/src/main/assets/electricity-session.js'), 'utf8');
+  const read = (origin, text) => vm.runInNewContext(probe, {
+    location: {origin}, document: {body: {innerText: text}}
+  });
+  assert.equal(read('https://ecard.sit.edu.cn', '无权限访问!'), 'expired');
+  assert.equal(read('https://ecard.sit.edu.cn', '登录已过期，请重新登录'), 'expired');
+  assert.equal(read('https://ecard.sit.edu.cn', '寝室余额'), 'ready');
+  assert.equal(read('https://evil.example', '无权限访问!'), 'unknown');
 });

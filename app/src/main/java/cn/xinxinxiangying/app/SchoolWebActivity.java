@@ -306,7 +306,8 @@ public final class SchoolWebActivity extends Activity {
                 navigationFailed=true;
                 int code=response.getStatusCode();
                 if("electricity".equals(service)&&!SchoolCatalog.isCardPaymentGateway(request.getUrl().toString())){
-                    showElectricityError(view,code==401||code==403?"学校电费页面暂未授权，请返回后重试":"学校电费页面暂不可用，请稍后重试");
+                    if((code==401||code==403)&&isCurrentSession())recoverElectricitySession(view);
+                    else showElectricityError(view,"学校电费页面暂不可用，请稍后重试");
                     return;
                 }
                 if(usesCampusPayment()&&SchoolCatalog.isCardPaymentGateway(request.getUrl().toString())){cardGatewayAllowed=false;stopForServerError("支付宝页面未能加载 · 请先核对学校充值记录，不要重复提交");return;}
@@ -367,6 +368,28 @@ public final class SchoolWebActivity extends Activity {
         return "/epeortal/pages/h5/elecCharge".equals(path)||"/epeortal/pages/h5/elecCharge/".equals(path);
     }
     private void updateElectricityPage(WebView view,String url){
+        if(navigationFailed||!"electricity".equals(service)||!SchoolCatalog.isSchoolUrl(url)
+            ||!"ecard.sit.edu.cn".equals(Uri.parse(url).getHost()))return;
+        final int version=pageVersion;
+        view.evaluateJavascript(readAsset("electricity-session.js"),value->{
+            if(view!=web||isFinishing()||version!=pageVersion||!url.equals(view.getUrl())||!isCurrentSession())return;
+            if("expired".equals(unquote(value))){recoverElectricitySession(view);return;}
+            renderElectricityPage(view,url);
+        });
+    }
+    private void recoverElectricitySession(WebView view){
+        electricityRead++;
+        electricityMatch=null;
+        if(electricitySsoAttempted){
+            showElectricityError(view,"学校电费页面暂未授权，请返回后重新登录");
+            return;
+        }
+        electricitySsoAttempted=true;
+        portalEntryPending=true;
+        status.setText("学校会话已失效，正在重新验证…");
+        view.loadUrl(SchoolCatalog.CARD_ENTRY);
+    }
+    private void renderElectricityPage(WebView view,String url){
         if(navigationFailed||!"electricity".equals(service)||!SchoolCatalog.isEcardPortal(url))return;
         boolean rechargePage=isElectricityRechargePage(url);
         localizeElectricityRecharge(view,url);
@@ -415,7 +438,10 @@ public final class SchoolWebActivity extends Activity {
         try{
             org.json.JSONObject plan=new org.json.JSONObject()
                 .put("building",getIntent().getStringExtra("electricityBuilding"))
-                .put("room",getIntent().getStringExtra("electricityRoomNumber"));
+                .put("room",getIntent().getStringExtra("electricityRoomNumber"))
+                .put("choose",choosesElectricityRoom())
+                .put("expectedRoom",getIntent().getStringExtra("electricityExpectedRoom"))
+                .put("expectedBuilding",getIntent().getStringExtra("electricityExpectedBuilding"));
             String script=readAsset("electricity-room-match.js");
             if(script.isEmpty()){returnElectricityError("寝室匹配组件缺失，请重新安装");return;}
             view.evaluateJavascript(script.replace("__ELECTRICITY_ROOM_MATCH__",plan.toString()),value->{
@@ -431,14 +457,20 @@ public final class SchoolWebActivity extends Activity {
                             autoHandler.postDelayed(()->matchElectricityRoom(view,url,request,attempt+1),400);
                             return;
                         }
-                        returnElectricityError("ambiguous".equals(reason)?"学校返回多个同名选项，未选择寝室，请联系一卡通中心核对"
+                        returnElectricityError("different-room".equals(reason)?"学校绑定的寝室与已保存的不同，请重新输入寝室后查询"
+                            :"ambiguous".equals(reason)?"学校返回多个同名选项，未选择寝室，请联系一卡通中心核对"
                             :"timeout".equals(reason)?"学校寝室选项加载超时，请稍后重试"
                             :"未找到对应的寝室，请检查楼栋和寝室号；学校选项可能已变化");
                         return;
                     }
+                    if("reused".equals(state)){
+                        electricityMatch=result.getJSONObject("room");
+                        updateElectricityPage(view,url);
+                        return;
+                    }
                     if("matched".equals(state)){
                         electricityMatch=result.getJSONObject("room");
-                        status.setText("已匹配："+electricityMatch.getJSONArray("selection").join(" · ").replace("\"",""));
+                        status.setText("寝室已匹配，请在学校提示中确认，取消后可返回");
                         view.evaluateJavascript("window.__xinxinDormMatch.submit()",submitted->{
                             if(view!=web||isFinishing()||request!=electricityRead||!isCurrentSession())return;
                             if(!"submitted".equals(unquote(submitted)))returnElectricityError("学校寝室选项已变化，请重新查询");
@@ -496,7 +528,7 @@ public final class SchoolWebActivity extends Activity {
                     throw new IllegalStateException("学校返回的寝室与输入不一致，本次结果未保存");
                 room.put("buildingNumber",electricityMatch.getString("buildingNumber"))
                     .put("roomNumber",electricityMatch.getString("roomNumber"))
-                    .put("selection",electricityMatch.getJSONArray("selection"));
+                     .put("selection",electricityMatch.optJSONArray("selection"));
             }
             electricityStore.savePortalBalance(room,choosesElectricityRoom());
             setResult(RESULT_OK);
