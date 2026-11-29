@@ -59,6 +59,8 @@ public final class CampusUi {
             else if(kind.equals("electricity")){Path path=new Path();path.moveTo(14,2);path.lineTo(5,14);path.lineTo(11,14);path.lineTo(10,22);path.lineTo(20,9);path.lineTo(13,9);path.close();c.drawPath(path,p);}
             else if(kind.equals("card")){c.drawRoundRect(2,5,22,20,3,3,p);line(c,3,10,21,10);line(c,6,16,11,16);}
             else if(kind.equals("back")){line(c,15,5,8,12);line(c,8,12,15,19);}
+            else if(kind.equals("down")){line(c,7,10,12,15);line(c,12,15,17,10);}
+            else if(kind.equals("up")){line(c,7,14,12,9);line(c,12,9,17,14);}
             else if(kind.equals("refresh")){c.drawArc(4,4,20,20,45,270,false,p);line(c,19,3,19,8);line(c,19,8,14,8);}
             else if(kind.equals("settings")){c.drawCircle(12,12,7,p);c.drawCircle(12,12,2.5f,p);for(int i=0;i<8;i++){double a=i*Math.PI/4;line(c,12+(float)Math.cos(a)*7,12+(float)Math.sin(a)*7,12+(float)Math.cos(a)*10,12+(float)Math.sin(a)*10);}}
             else if(kind.equals("heart")){Path path=new Path();path.moveTo(12,21);path.cubicTo(8,17,2,13,2,8);path.cubicTo(2,2,9,1,12,6);path.cubicTo(15,1,22,2,22,8);path.cubicTo(22,13,16,17,12,21);c.drawPath(path,p);}

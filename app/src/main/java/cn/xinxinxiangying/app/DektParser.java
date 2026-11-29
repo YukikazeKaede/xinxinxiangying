@@ -95,6 +95,53 @@ public final class DektParser {
         return low + "~" + high;
     }
 
+    /** 最低要求分：区间取左端，单值就是它本身；读不出返回空串。 */
+    public static String low(String required) {
+        String value = required == null ? "" : required.trim();
+        if (value.isEmpty()) return "";
+        int tilde = value.indexOf('~');
+        return number(tilde < 0 ? value : value.substring(0, tilde));
+    }
+
+    /** 最高要求分：只有区间才有；单值或读不出返回空串。 */
+    public static String high(String required) {
+        String value = required == null ? "" : required.trim();
+        int tilde = value.indexOf('~');
+        if (tilde < 0) return "";
+        return number(value.substring(tilde + 1));
+    }
+
+    /** 是否达标：学校按最低分判定，已获不低于最低分即达标。 */
+    public static boolean met(String earned, String required) {
+        String low = low(required);
+        if (earned == null || earned.isEmpty() || low.isEmpty()) return false;
+        try {
+            return Double.parseDouble(earned) >= Double.parseDouble(low);
+        } catch (NumberFormatException e) { return false; }
+    }
+
+    /** 是否要按达标着色：只要学校给了要求（含最低为 0 的区间）就着色。 */
+    public static boolean graded(String required) {
+        return !low(required).isEmpty();
+    }
+
+    /** 展示用：去掉末尾多余的 0（3.00 → 3，1.50 → 1.5），区间写成「1.5 ~ 3」。 */
+    public static String compact(String required) {
+        String value = required == null ? "" : required.trim();
+        if (value.isEmpty()) return "";
+        int tilde = value.indexOf('~');
+        if (tilde < 0) return trimZeros(value);
+        return trimZeros(value.substring(0, tilde)) + " ~ " + trimZeros(value.substring(tilde + 1));
+    }
+
+    private static String trimZeros(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (!value.matches("\\d{1,3}(\\.\\d{1,3})?")) return value;
+        if (value.indexOf('.') < 0) return value;
+        value = value.replaceAll("0+$", "");
+        if (value.endsWith(".")) value = value.substring(0, value.length() - 1);
+        return value;
+    }
     public static String fixed(double value) { return String.format(Locale.ROOT, "%.2f", value); }
 
     public static String text(String raw) {
